@@ -1,0 +1,10 @@
+progress: 1.0
+time: 0.05
+collision: 10.0
+near: 1.0
+jerk: 0.015
+radius: 25
+gamma: 0.99
+gae: 0.95
+clip: 0.2
+entropy: 0.01

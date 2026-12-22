@@ -1,0 +1,9 @@
+# Simplified from OpenStreetMap contributors, ODbL, way 4239528 and connected arcs.
+radius: 23.5
+angles: [6,95,174,256]
+left: true
+lanes: 2
+length: 130
+speed: 13.4
+circle_speed: 8
+demand_vph: 720
