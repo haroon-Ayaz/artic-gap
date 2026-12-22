@@ -11,7 +11,8 @@ from artic_gap.data.events import extract,CENTERS
 from artic_gap.vehicles.artic import unit,box,FR
 from artic_gap.metrics.geometry import ttc,drac
 from artic_gap.metrics.replay import bootstrap
-from artic_gap.marl.clone import observation
+from artic_gap.vehicles.control import Fleet
+from artic_gap.metrics.geometry import pet
 
 def load_policy(mode,seed):
  if mode in ('default','calibrated'):return None
@@ -59,8 +60,14 @@ def rollout(params):
  off=[]
  roll=[]
  apron=[]
+ axle_paths={}
  exits={}
+ fleet=Fleet()
  danger={}
+ rigid_danger={}
+ zones={}
+ illustrations={}
+
  gap_min=[]
  decel=[]
  delays=[[] for _ in range(4)]
@@ -86,6 +93,15 @@ def rollout(params):
    if not edge.startswith('i') and i not in entry_time:
     entry_time[i]=env.t
     if g:delays[int(g[0][4][-1])].append(max(0.,env.t-starts[i]-3.))
+   if count:
+    for zone in range(4):
+     angle=np.deg2rad([10,100,185,287][zone])
+     point=10*unit(angle)
+     if np.linalg.norm(p-point)<l+4:
+      import shapely as sh
+      patch=sh.Point(point).buffer(2)
+      if any(a.intersects(patch) for a in env.polygons(i)):
+       zones.setdefault(zone,{}).setdefault(i,[]).append(env.t)
    if count and int(i)>=900:
     if g:
      yaw=np.arctan2(np.sin(h-g[-1][2]),np.cos(h-g[-1][2]))/.2
@@ -93,8 +109,10 @@ def rollout(params):
     else:yaw=0.
     tractor,trailer=env.polygons(i)
     axle=p-FR*unit(h)+.575*unit(h)-7.7*unit(b)
+    history=axle_paths.setdefault(i,[])
+    history.append(p-1.605*unit(h))
     if edge.startswith('r') or edge.startswith(':'):
-     off.append(abs(np.linalg.norm(p-1.605*unit(h))-np.linalg.norm(axle)))
+     off.append(float(np.min(np.linalg.norm(np.asarray(history)-axle,axis=1))))
      apron.append(float(np.min(np.linalg.norm(np.array(trailer.exterior.coords),axis=1))<7.9))
     if edge.startswith('o'):exits.setdefault(i,[env.t-starts[i],abs(np.rad2deg(np.arctan2(np.sin(h-b),np.cos(h-b))))])
     stop=False
@@ -102,22 +120,33 @@ def rollout(params):
      if j==i or np.linalg.norm(p-q[0])>32:continue
      z=env.risk(i,j)
      key=tuple(sorted((i,j)))
+     rigid=box(p-l/2*unit(h),h,l,2.5)
+     other=box(q[0]-q[4]/2*unit(q[1]),q[1],q[4],2.5 if q[4]>10 else 1.8)
+     zr=ttc(rigid,v*unit(h),other,q[2]*unit(q[1]))
+     rigid_danger[key]=min(zr,rigid_danger.get(key,5))
+     if z<danger.get(key,5) and z<=1.5 and zr>1.5:
+      illustrations[key]=dict(polygons=[np.asarray(a.exterior.coords).tolist() for a in (rigid,tractor,trailer,other)],ttc=float(z),rigid_ttc=min(5.,float(zr)))
      danger[key]=min(z,danger.get(key,5))
      sep=min(a.distance(c) for a in (tractor,trailer) for c in env.polygons(j))
      gap_min.append(sep)
      if sep>.1:decel.append(drac(max(0,v-q[2]),sep))
      if z<3.5 and q[3]!=edge:stop=True
     if auto:
-     target=min(8.,(.7*.35*9.81*max(v,1)/max(.01,abs(yaw)))**.5)
+     target=min(4.8 if not edge.startswith('o') else 8.,(.7*.35*9.81*max(v,1)/max(.01,abs(yaw)))**.5)
      if edge.startswith('i') and d<15 and stop:target=0.
      env.sim.vehicle.setSpeed(i,max(0.,min(v+.3,max(v-.8,target))))
    g.append((env.t,p-l/2*unit(h)+CENTERS[site],h,v,edge,l))
+  if count:fleet.apply(env)
   env.step(actions)
  env.close()
  def mean(x):return float(np.mean(x)) if len(x) else None
  metrics=dict(collisions=len(collisions),stalls=len(stalled),offroad=len(lost),vehicles=len(traces),queue=mean(queue),queue95=float(np.percentile(queue,95)),throughput=len(passed)*3600/env.t,delay=[mean(x) for x in delays])
  if count:
-  metrics.update(ttc_conflicts=sum(t<=1.5 for t in danger.values()),min_sep=min(gap_min,default=None),max_drac=max(decel,default=None),offtracking=max(off,default=None),roll=max(roll,default=None),apron_s=sum(apron)*.2,apron_events=int(np.sum(np.diff([0]+apron)>0)),journey=mean([v[0] for v in exits.values()]),angle=mean([v[1] for v in exits.values()]),completed=len(exits))
+  only=[k for k,z in danger.items() if z<=1.5<rigid_danger[k]]
+  examples=[illustrations[k] for k in only if k in illustrations]
+  if examples:Path(f'data/case-{flow}-{count}-{auto}-{seed}.json').write_text(json.dumps(examples))
+  pets=[pet((a[0],a[-1]),(b[0],b[-1])) for m in zones.values() for i,a in m.items() for j,b in m.items() if int(i)>=900 and (int(j)<900 or i<j)]
+  metrics.update(min_pet=min(pets,default=None),pet_conflicts=sum(p<=5 for p in pets),only_artic=len(only),only_rigid=sum(z<=1.5<danger[k] for k,z in rigid_danger.items()),rigid_conflicts=sum(z<=1.5 for z in rigid_danger.values()),ttc_conflicts=sum(t<=1.5 for t in danger.values()),min_sep=min(gap_min,default=None),max_drac=max(decel,default=None),offtracking=max(off,default=None),roll=max(roll,default=None),apron_s=sum(apron)*.2,apron_events=int(np.sum(np.diff([0]+apron)>0)),journey=mean([v[0] for v in exits.values()]),angle=mean([v[1] for v in exits.values()]),completed=len(exits))
   return metrics
  sim={}
  for i,g in traces.items():
