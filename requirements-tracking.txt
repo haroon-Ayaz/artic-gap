@@ -1,0 +1,2 @@
+mlflow-skinny==3.19.0
+dvc==3.67.1

@@ -1,0 +1,66 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "radius": {
+      "minimum": 0,
+      "title": "Radius",
+      "type": "number"
+    },
+    "angles": {
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "title": "Angles",
+      "type": "array"
+    },
+    "length": {
+      "exclusiveMinimum": 0,
+      "title": "Length",
+      "type": "number"
+    },
+    "left": {
+      "title": "Left",
+      "type": "boolean"
+    },
+    "lanes": {
+      "minimum": 1,
+      "title": "Lanes",
+      "type": "integer"
+    },
+    "speed": {
+      "exclusiveMinimum": 0,
+      "title": "Speed",
+      "type": "number"
+    },
+    "circle_speed": {
+      "default": 8,
+      "exclusiveMinimum": 0,
+      "title": "Circle Speed",
+      "type": "number"
+    },
+    "demand_vph": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Demand Vph"
+    }
+  },
+  "required": [
+    "radius",
+    "angles",
+    "length",
+    "left",
+    "lanes",
+    "speed"
+  ],
+  "title": "Site",
+  "type": "object"
+}

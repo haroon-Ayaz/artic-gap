@@ -1,0 +1,34 @@
+{
+  "additionalProperties": {
+    "maxItems": 5,
+    "minItems": 5,
+    "prefixItems": [
+      {
+        "type": "string"
+      },
+      {
+        "type": "string"
+      },
+      {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      {
+        "type": "string"
+      },
+      {
+        "type": "boolean"
+      }
+    ],
+    "type": "array"
+  },
+  "description": "Each row holds formula, unit, optional threshold, source and geometry flag.",
+  "title": "Metrics",
+  "type": "object"
+}

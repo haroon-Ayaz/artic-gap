@@ -7,4 +7,4 @@ for ds in rounD inD; do
    curl -fsSL --retry 3 "$base/$ds/data/00_$f" -o "data/raw/$ds/00_$f"
  done
 done
-shasum -a 256 -c SHA256SUMS
+if command -v sha256sum >/dev/null; then sha256sum -c SHA256SUMS; else shasum -a 256 -c SHA256SUMS; fi

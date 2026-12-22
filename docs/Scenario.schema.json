@@ -1,0 +1,78 @@
+{
+  "properties": {
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "site": {
+      "title": "Site",
+      "type": "string"
+    },
+    "recording": {
+      "title": "Recording",
+      "type": "string"
+    },
+    "frames": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "title": "Frames",
+      "type": "array"
+    },
+    "actors": {
+      "items": {
+        "maxItems": 6,
+        "minItems": 6,
+        "prefixItems": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Actors",
+      "type": "array"
+    },
+    "demand": {
+      "title": "Demand",
+      "type": "integer"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "site",
+    "recording",
+    "frames",
+    "actors",
+    "demand",
+    "seed"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}

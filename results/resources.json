@@ -1,0 +1,7 @@
+{
+  "samples": 385,
+  "peak_cpu_cores": 15.065041301344179,
+  "peak_gpu_pct": 16,
+  "resident_gpu_pct_mean": 4.122448979591836,
+  "peak_vram_mib": 509
+}
