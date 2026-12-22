@@ -105,7 +105,10 @@ def rollout(params):
    if count and int(i)>=900:
     if g:
      yaw=np.arctan2(np.sin(h-g[-1][2]),np.cos(h-g[-1][2]))/.2
-     roll.append(abs(yaw*v)/(.35*9.81))
+     if i in fleet.states:
+      # Physics yaw rate comes from the steering state, not the network snap.
+      steering=fleet.states[i][-1]
+      roll.append(min(v,4.8 if auto else v)**2*abs(np.tan(steering))/3.6/(.35*9.81))
     else:yaw=0.
     tractor,trailer=env.polygons(i)
     axle=p-FR*unit(h)+.575*unit(h)-7.7*unit(b)
@@ -132,11 +135,11 @@ def rollout(params):
      if sep>.1:decel.append(drac(max(0,v-q[2]),sep))
      if z<3.5 and q[3]!=edge:stop=True
     if auto:
-     target=min(4.8 if not edge.startswith('o') else 8.,(.7*.35*9.81*max(v,1)/max(.01,abs(yaw)))**.5)
+     target=min(4.8,(.7*.35*9.81*max(v,1)/max(.01,abs(yaw)))**.5)
      if edge.startswith('i') and d<15 and stop:target=0.
      env.sim.vehicle.setSpeed(i,max(0.,min(v+.3,max(v-.8,target))))
    g.append((env.t,p-l/2*unit(h)+CENTERS[site],h,v,edge,l))
-  if count:fleet.apply(env)
+  if count:fleet.apply(env,auto)
   env.step(actions)
  env.close()
  def mean(x):return float(np.mean(x)) if len(x) else None
