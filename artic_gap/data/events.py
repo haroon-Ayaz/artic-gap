@@ -255,6 +255,14 @@ def critical(rows):
     return float(np.exp(fit.x[0])), float(grid[np.abs(diff).argmin()]), len(valid)
 
 
+def canonical_scenario(record: dict) -> str:
+    """Remove sub-micrometre hardware variation before computing a scenario ID."""
+    poses = [
+        [i, kind, *(round(float(x), 6) or 0.0 for x in pose)] for i, kind, *pose in record["actors"]
+    ]
+    return yaml.safe_dump({**record, "actors": poses}, sort_keys=True)
+
+
 def scenarios(site, tracks, split):
     lo, hi = SPLITS[site][split]
     out = ROOT / "scenarios" / split
@@ -283,7 +291,7 @@ def scenarios(site, tracks, split):
                     demand=len(actors),
                     seed=42,
                 )
-                s = yaml.safe_dump(record)
+                s = canonical_scenario(record)
                 (out / (hashlib.sha256(s.encode()).hexdigest() + ".yaml")).write_text(s)
                 break
 

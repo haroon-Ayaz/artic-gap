@@ -57,3 +57,16 @@ Arguments select evaluation split, population, seed, arrival multiplier, number 
 The archived hardware summary describes the original run and is not recomputed automatically. To record a new resource trace, alternate timestamped nvidia-smi samples of GPU utilisation, memory in MiB and power with the cgroup v2 cpu.stat usage_usec line in data/use.log. Run `python -m artic_gap.report.resources` before regenerating the report. Samples include warm-up and evaluation. The peak is the largest observed interval, not a continuous bound.
 
 All public result JSON files have an entry in the [manifest](../results/manifest.sha256). Running `make report` intentionally rewrites the report and manifest, while `make verify` only checks them. Changes to credibility targets after examining test results require a new independent evaluation.
+
+## Inspect a local interaction
+
+After preparation, install the optional viewer in the same environment and run it on the loopback interface.
+
+```sh
+python -m pip install streamlit==1.69.0
+python -m streamlit run scripts/viewer.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+```
+
+Select a long candidate, scrub the five-second window or play from the current frame. Change the footprint to inspect separation. Both TTC estimates remain visible for comparison. The illustration follows the measured box, holds the tractor heading and reconstructs trailer yaw. The plot shows a modelled vehicle, even when the observed label may include a bus. The player is an inspection tool and does not measure real-time performance. Only use trusted locally generated track files. Close the service with Ctrl-C.
+
+The original run stored full-precision scenario floats. Fresh runs round poses to six decimal places before hashing to remove numerical differences between machines. Use a fresh output directory for regeneration. The cached training data and weights are unchanged by this naming convention.

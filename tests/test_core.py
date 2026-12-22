@@ -90,3 +90,12 @@ def test_reward_and_mask():
         (i, None, None, 0, 0, 1, done) for i, done in [(1, False), (2, True), (1, True), (1, True)]
     ]
     assert np.allclose(advantages(rows, [0] * 4), [1 + 0.99 * 0.95, 1, 1, 1])
+
+
+def test_scenario_identity():
+    from artic_gap.data.events import canonical_scenario
+
+    a = {"actors": [[4, "truck", -0.0, 5.0, 3.5, 1.7]]}
+    b = {"actors": [[4, "truck", 0.0, 5.0 + 1e-13, 3.5, 1.7]]}
+    assert canonical_scenario(a) == canonical_scenario(b)
+    assert canonical_scenario(a) != canonical_scenario(dict(a, seed=10))
