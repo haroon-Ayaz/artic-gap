@@ -1,0 +1,11 @@
+# Exploratory engineering targets, absolute errors in native units
+minimum_n: 30
+critical_gap: 1.0
+headway: 0.75
+gap_w1: 1.0
+entry_speed_w1: 1.5
+circulation_w1: 1.5
+forced_rate: 0.05
+ttc_w1: 0.75
+ade: 2.0
+fde: 4.0

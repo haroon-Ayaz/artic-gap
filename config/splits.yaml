@@ -1,0 +1,3 @@
+# Inclusive boundaries. Discard windows crossing a boundary.
+rounD: {train: [0, 17875], test: [18126, 25715]}
+inD: {transfer: [0, 24026]}

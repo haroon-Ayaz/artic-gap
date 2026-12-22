@@ -1,0 +1,12 @@
+data/
+.venv/
+*.csv
+*.pt
+*.parquet
+*.png
+*.pkl
+__pycache__/
+.*cache/
+mlruns/
+mlflow.db
+archives/
