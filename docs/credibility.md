@@ -2,6 +2,41 @@
 
 Green requires both splits within the precommitted tolerance and at least 30 observations per seed. Amber means this split passes but sample size or transfer falls short. Red means missing evidence or a failed target. Intervals span the extremes of seed-wise bootstrap bounds. Sample sizes use the smallest available group, never the sum of repeated seeds. For simulations the count is the designated lorry count. All aggregate driver rows pool flow and class because finer effects are not identified.
 
+### Recorded data
+
+| Metric family | Green | Amber | Red |
+| --- | --- | --- | --- |
+| Gap acceptance | 0 | 5 | 27 |
+| Speed | 0 | 10 | 10 |
+| Trajectory | 0 | 0 | 20 |
+| Conflict measures | 0 | 0 | 10 |
+| Failure modes | 0 | 0 | 6 |
+
+### Simulated stress tests
+
+| Metric family | Green | Amber | Red |
+| --- | --- | --- | --- |
+| Conflict measures | 0 | 0 | 96 |
+| Failure modes | 0 | 0 | 72 |
+| Efficiency | 0 | 0 | 96 |
+| Lorry motion | 0 | 0 | 120 |
+
+### UK site
+
+| Metric family | Green | Amber | Red |
+| --- | --- | --- | --- |
+| Gap acceptance | 0 | 0 | 4 |
+| Speed | 0 | 0 | 2 |
+| Trajectory | 0 | 0 | 2 |
+| Conflict measures | 0 | 0 | 6 |
+| Failure modes | 0 | 0 | 3 |
+| Efficiency | 0 | 0 | 5 |
+| Lorry motion | 0 | 0 | 5 |
+
+## Evidence by source
+
+### Recorded data details
+
 | Condition | Driver or class | Measure | N | Estimate | Interval or limitation | Rating |
 | --- | --- | --- | --- | --- | --- | --- |
 | test | default | gap | 47 | 1.86 | 0.68–3.79 | red |
@@ -86,6 +121,17 @@ Green requires both splits within the precommitted tolerance and at least 30 obs
 | transfer | car | critical_gap | 37 | — | no stable target | red |
 | transfer | van | critical_gap | 0 | — | no stable target | red |
 | transfer | HGV | critical_gap | 4 | — | no stable target | red |
+| test | all | collisions | 0 | — | no matched labels | red |
+| test | all | offroad | 0 | — | no matched labels | red |
+| test | all | stalls | 0 | — | no matched labels | red |
+| transfer | all | collisions | 0 | — | no matched labels | red |
+| transfer | all | offroad | 0 | — | no matched labels | red |
+| transfer | all | stalls | 0 | — | no matched labels | red |
+
+### Simulated stress tests details
+
+| Condition | Driver or class | Measure | N | Estimate | Interval or limitation | Rating |
+| --- | --- | --- | --- | --- | --- | --- |
 | 0.8× / 1 HGV / 13 | human | min_sep | 1 | 0.94 | simulation only | red |
 | 0.8× / 1 HGV / 13 | human | max_drac | 1 | 0.00 | simulation only | red |
 | 0.8× / 1 HGV / 13 | human | ttc_conflicts | 1 | 1 | simulation only | red |
@@ -470,6 +516,11 @@ Green requires both splits within the precommitted tolerance and at least 30 obs
 | 2.0× / 3 HGV / 71 | rule | collisions | 3 | 7 | simulation only | red |
 | 2.0× / 3 HGV / 71 | rule | offroad | 3 | 0 | simulation only | red |
 | 2.0× / 3 HGV / 71 | rule | stalls | 3 | 0 | simulation only | red |
+
+### UK site details
+
+| Condition | Driver or class | Measure | N | Estimate | Interval or limitation | Rating |
+| --- | --- | --- | --- | --- | --- | --- |
 | UK | all | gap | 0 | — | no recordings | red |
 | UK | all | critical_gap | 0 | — | no recordings | red |
 | UK | all | headway | 0 | — | no recordings | red |
@@ -497,9 +548,3 @@ Green requires both splits within the precommitted tolerance and at least 30 obs
 | UK | all | collisions | 0 | — | no recordings | red |
 | UK | all | offroad | 0 | — | no recordings | red |
 | UK | all | stalls | 0 | — | no recordings | red |
-| test | all | collisions | 0 | — | no matched labels | red |
-| test | all | offroad | 0 | — | no matched labels | red |
-| test | all | stalls | 0 | — | no matched labels | red |
-| transfer | all | collisions | 0 | — | no matched labels | red |
-| transfer | all | offroad | 0 | — | no matched labels | red |
-| transfer | all | stalls | 0 | — | no matched labels | red |

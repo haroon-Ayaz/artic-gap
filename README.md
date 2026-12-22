@@ -1,8 +1,13 @@
 # artic-gap
 
-How much does a bending trailer change the conflicts we count at a roundabout? This research prototype compares two vehicle footprints on the same paths, calibrates human drivers in SUMO and tests whether learned decisions transfer to a different junction.
+A SUMO roundabout simulator with an articulated tractor–semitrailer model, calibrated traffic and learned drivers. It compares rigid and articulated footprints on the same paths, then tests driver behaviour against drone recordings at a roundabout and a second junction.
 
-**In the recorded sample**, changing the footprint produced no trailer-only TTC conflicts. **In 24 simulated stress runs**, the rigid model counted 189 pair conflicts and the articulated model counted 168. Of these, 21 were rigid-only and 0 were articulated-only. These are repeated simulations. The counts do not establish a real-world risk reduction.
+## Results at a glance
+
+1. **Calibration reduced held-out roundabout loss by 20.9%.** Across three seeds the mean fell from 8.13 to 6.43 after 208 calibration trials.
+2. **Learned drivers matched entry speeds more closely than default SUMO.** On the held-out roundabout, the distance between recorded and simulated speed distributions was 0.36 m/s for MAPPO with SVO, 0.36 m/s for selfish MAPPO and 1.35 m/s for default SUMO.
+3. **Vehicle geometry changed the conflict count.** Across 24 simulated stress runs the rigid footprint flagged 189 vehicle pairs under the time-to-collision threshold and the articulated footprint flagged 168. Only the rigid footprint flagged the 21 differing pairs.
+4. **Shadow replay sustained 25 Hz.** Across 1,500 frames the 95th percentile compute time was 5.46 ms, with 0 steps over the 40 ms budget.
 
 My reading is that a single rigid pose can obscure where a trailer actually travels. The direction of the resulting error depends on the manoeuvre. These two synthetic placements test the detector independently of how often the situation occurs.
 
@@ -27,6 +32,8 @@ Long candidates are at least 14 m. Known buses are excluded. The junction combin
 
 
 The paired screen uses one count per candidate and neighbour. TTC assumes constant velocities and headings. PET uses occupancy of a small patch inside the shared sweep. The two screens are separate. [Replay intervals and sample sizes](results/replay.json) use resampling by long vehicle.
+
+In the recorded sample, neither geometry flagged a pair missed by the other. The difference appeared in simulated stress tests. It does not establish a real-world reduction in risk.
 
 ## Gap acceptance
 
@@ -71,7 +78,9 @@ Optuna evaluated 208 Krauss configurations with three demand-matched seeds. Lowe
 
 ## Human-likeness ladder
 
-The shared actors trained on 2,441,700 agent decisions. Of 142 inferred social angles, 140 fell at zero. This near-degenerate estimate gives little leverage to identify social preference. The learned policies did not consistently outperform SUMO.
+**Social Value Orientation (SVO) is poorly identified in this sample.** Across 142 entries, drivers rejected only 2 gaps. Most entries therefore show what a driver accepted without revealing what they would refuse. The model placed 140 estimates at its zero-degree boundary. That concentration reflects limited evidence and cannot establish that those drivers were selfish.
+
+The shared actors trained on 2,441,700 decisions. The two MAPPO variants produced similar entry-speed errors. Neither consistently outperformed SUMO across measures and sites.
 
 | Split | Driver | Gap s | Entry m/s | Conflicting m/s | TTC s | Short fraction | ADE m | FDE m | Collision IDs | Off-network IDs | Stalls |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -121,7 +130,39 @@ Peak sampled CPU use was 15.1 core equivalents. The GPU peaked at 16% compute an
 
 ## Credibility
 
-**0 green** · **15 amber** · **484 red**. The [full register](docs/credibility.md) distinguishes measured error from conditions with no validation target. Counts include individual stress runs and UK conditions.
+Each count represents a row in the [credibility register](docs/credibility.md). Recorded-data rows compare models with observations or mark missing labels. Stress tests and the UK site have no matched observations, so red in those sections means unvalidated. A stress-test row represents one measure in one run.
+
+### Recorded data
+
+| Metric family | Green | Amber | Red |
+| --- | --- | --- | --- |
+| Gap acceptance | 0 | 5 | 27 |
+| Speed | 0 | 10 | 10 |
+| Trajectory | 0 | 0 | 20 |
+| Conflict measures | 0 | 0 | 10 |
+| Failure modes | 0 | 0 | 6 |
+
+### Simulated stress tests
+
+| Metric family | Green | Amber | Red |
+| --- | --- | --- | --- |
+| Conflict measures | 0 | 0 | 96 |
+| Failure modes | 0 | 0 | 72 |
+| Efficiency | 0 | 0 | 96 |
+| Lorry motion | 0 | 0 | 120 |
+
+### UK site
+
+| Metric family | Green | Amber | Red |
+| --- | --- | --- | --- |
+| Gap acceptance | 0 | 0 | 4 |
+| Speed | 0 | 0 | 2 |
+| Trajectory | 0 | 0 | 2 |
+| Conflict measures | 0 | 0 | 6 |
+| Failure modes | 0 | 0 | 3 |
+| Efficiency | 0 | 0 | 5 |
+| Lorry motion | 0 | 0 | 5 |
+
 
 ## Metric dictionary
 

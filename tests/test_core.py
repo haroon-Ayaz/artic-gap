@@ -99,3 +99,75 @@ def test_scenario_identity():
     b = {"actors": [[4, "truck", 0.0, 5.0 + 1e-13, 3.5, 1.7]]}
     assert canonical_scenario(a) == canonical_scenario(b)
     assert canonical_scenario(a) != canonical_scenario(dict(a, seed=10))
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_moving_car_contacts_only_trailer(sign):
+    from artic_gap.vehicles.artic import TAIL
+
+    angle = sign * np.pi / 4
+    tractor, trailer = bodies(np.zeros(2), 0.0, angle)
+    rigid = box(np.array([FR - 8.25, 0.0]), 0.0, 16.5, 2.5)
+    # The car's nose starts 3 m behind the tail and closes at 2 m/s.
+    axis = unit(angle)
+    car = box(np.array([D, 0.0]) - (TAIL + 3 + 1.5) * axis, angle, 3.0, 1.8)
+    truck_v = np.array([4.0, 0.0])
+    car_v = truck_v + 2 * axis
+    assert car.distance(trailer) == pytest.approx(3.0)
+    assert ttc(trailer, truck_v, car, car_v) == pytest.approx(1.5)
+    assert ttc(car, car_v, trailer, truck_v) == pytest.approx(1.5)
+    assert np.isinf(ttc(trailer, truck_v, car, car_v, horizon=1.49))
+    for other in (tractor, rigid):
+        assert np.isinf(ttc(other, truck_v, car, car_v))
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_full_steady_turn_swept_annulus(direction):
+    from shapely import Point
+
+    from artic_gap.vehicles.artic import L
+
+    radius = 10.105
+    speed = 4.0
+    dt = 2 * np.pi * radius / speed / 1800
+    steer = direction * np.arctan(L / radius)
+    heading = direction * np.pi / 2
+    state = (radius, 0.0, heading, heading)
+    for _ in range(3600):
+        state = advance(*state, speed, steer, dt)
+    start = state[2]
+    for step in range(1800):
+        state = advance(*state, speed, steer, dt)
+        if step % 5 == 0:
+            x, y, h, b = state
+            for body in bodies(np.array([x, y]), h, b):
+                assert body.distance(Point(0, 0)) >= 5.3
+                assert np.linalg.norm(np.asarray(body.exterior.coords), axis=1).max() <= 12.5
+    assert state[2] - start == pytest.approx(direction * 2 * np.pi)
+
+
+@pytest.mark.parametrize(("last_pass", "forced"), [(6.0, 1.0), (6.52, 0.0)])
+def test_entry_extraction_from_tracks(last_pass, forced):
+    from artic_gap.data.events import CENTERS, extract
+
+    # Minor-arm entry at t=5. First lag starts at t=0.04, and a 4 m
+    # vehicle moving at 4 m/s occupies the gate from 1.5 to 2.5 s.
+    t = np.arange(201) / 25
+    heading = np.deg2rad(85.0)
+    p = CENTERS["inD"] + (8.99 - t[:, None]) * unit(heading)
+    tracks = {1: dict(i=1, a=1, b=0, kind="car", p=p, t=t, v=np.ones_like(t), L=4.0)}
+    # A 4.16 m vehicle clears half its length in 0.52 s. At 6.52 s its nose
+    # reaches the gate exactly 1 s after entry, on a 25 Hz sample.
+    for i, when, kind in [(2, 2.0, "car"), (3, last_pass, "truck_bus")]:
+        p = np.array([132.0, -54.0]) + (t[:, None] - when) * np.array([4.0, 0.0])
+        tracks[i] = dict(
+            i=i, a=2, b=0, kind=kind, p=p, t=t, v=np.full_like(t, 4.0), L=4.16 if i == 3 else 4.0
+        )
+    events, _ = extract("inD", tracks, "transfer")
+    assert len(events) == 1
+    e = events[0]
+    assert e["t"] == 5 and e["cls"] == "HGV"
+    assert e["reject"] == pytest.approx([1.46])
+    assert e["gap"] == pytest.approx(last_pass - 3.02)
+    assert e["pet"] == pytest.approx(last_pass - 5.52)
+    assert e["forced"] == forced

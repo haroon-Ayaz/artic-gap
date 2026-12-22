@@ -38,6 +38,7 @@ if __name__ == "__main__":
             dict(
                 histogram=np.bincount(angles, minlength=91).tolist(),
                 n=len(rows),
+                rejected_gaps=sum(len(e["reject"]) for e in rows),
                 with_rejection=sum(bool(e["reject"]) for e in rows),
             )
         )

@@ -52,6 +52,40 @@ def write(file, text):
         p.write_text(text)
 
 
+FAMILIES = {
+    "Gap acceptance": ("gap", "critical_gap", "headway", "forced"),
+    "Speed": ("entry", "circ"),
+    "Trajectory": ("ade", "fde"),
+    "Conflict measures": ("ttc", "pet", "min_sep", "max_drac", "ttc_conflicts", "pet_conflicts"),
+    "Failure modes": ("collisions", "offroad", "stalls"),
+    "Efficiency": ("delay", "queue", "queue95", "throughput", "journey"),
+    "Lorry motion": ("offtracking", "apron_s", "apron_events", "roll", "angle"),
+}
+SOURCES = ("Recorded data", "Simulated stress tests", "UK site")
+RATINGS = ("green", "amber", "red")
+
+
+def credibility_summary(evidence):
+    families = {metric: name for name, metrics in FAMILIES.items() for metric in metrics}
+    if set(evidence) != set(SOURCES):
+        raise ValueError("Unexpected evidence sources")
+    counts: Counter[tuple[str, str, str]] = Counter()
+    for source, rows in evidence.items():
+        for row in rows:
+            counts[source, families[row[2]], row[-1]] += 1
+    output = []
+    for source in SOURCES:
+        cells: list[list] = []
+        for family in FAMILIES:
+            values = [counts[source, family, c] for c in RATINGS]
+            if any(values):
+                cells.append([family, *values])
+        if sum(sum(row[1:]) for row in cells) != len(evidence[source]):
+            raise ValueError(f"Unaccounted ratings in {source}")
+        output.append(f"### {source}\n\n" + table("Metric family|Green|Amber|Red", cells))
+    return "\n".join(output)
+
+
 def generate():
     runs = read("evaluation")
     traj = read("log_replay")
@@ -87,13 +121,22 @@ def generate():
         k: sum(r["metrics"][k] for r in mixed)
         for k in ["rigid_conflicts", "ttc_conflicts", "only_rigid", "only_artic"]
     }
+    live = shadow["live"]
+    baseline = mean(r[0] for r in cal["test_default"])
+    fitted = mean(r[0] for r in cal["test_calibrated"])
+
+    def speed_error(mode):
+        return mean(r["entry"]["w1"] for r in group("test", mode))
+
     add("# artic-gap")
     add(
-        "How much does a bending trailer change the conflicts we count at a roundabout? This research prototype compares two vehicle footprints on the same paths, calibrates human drivers in SUMO and tests whether learned decisions transfer to a different junction."
+        "A SUMO roundabout simulator with an articulated tractor–semitrailer model, calibrated traffic and learned drivers. It compares rigid and articulated footprints on the same paths, then tests driver behaviour against drone recordings at a roundabout and a second junction."
     )
-    add(
-        f"""**In the recorded sample**, changing the footprint produced no trailer-only TTC conflicts. **In {len(mixed)} simulated stress runs**, the rigid model counted {totals["rigid_conflicts"]} pair conflicts and the articulated model counted {totals["ttc_conflicts"]}. Of these, {totals["only_rigid"]} were rigid-only and {totals["only_artic"]} were articulated-only. These are repeated simulations. The counts do not establish a real-world risk reduction."""
-    )
+    add("## Results at a glance")
+    add(f"""1. **Calibration reduced held-out roundabout loss by {1 - fitted / baseline:.1%}.** Across three seeds the mean fell from {baseline:.2f} to {fitted:.2f} after {cal["trials"]} calibration trials.
+2. **Learned drivers matched entry speeds more closely than default SUMO.** On the held-out roundabout, the distance between recorded and simulated speed distributions was {speed_error("svo"):.2f} m/s for MAPPO with SVO, {speed_error("self"):.2f} m/s for selfish MAPPO and {speed_error("default"):.2f} m/s for default SUMO.
+3. **Vehicle geometry changed the conflict count.** Across {len(mixed)} simulated stress runs the rigid footprint flagged {totals["rigid_conflicts"]} vehicle pairs under the time-to-collision threshold and the articulated footprint flagged {totals["ttc_conflicts"]}. Only the rigid footprint flagged the {totals["only_rigid"]} differing pairs.
+4. **Shadow replay sustained 25 Hz.** Across {live["frames"]:,} frames the 95th percentile compute time was {live["ms"]["total"][1]:.2f} ms, with {live["late"]} steps over the 40 ms budget.""")
     add(
         "My reading is that a single rigid pose can obscure where a trailer actually travels. The direction of the resulting error depends on the manoeuvre. These two synthetic placements test the detector independently of how often the situation occurs."
     )
@@ -152,6 +195,9 @@ def generate():
     add(
         "The paired screen uses one count per candidate and neighbour. TTC assumes constant velocities and headings. PET uses occupancy of a small patch inside the shared sweep. The two screens are separate. [Replay intervals and sample sizes](results/replay.json) use resampling by long vehicle."
     )
+    add(
+        "In the recorded sample, neither geometry flagged a pair missed by the other. The difference appeared in simulated stress tests. It does not establish a real-world reduction in risk."
+    )
     add("## Gap acceptance")
     rows = []
     for s in ["train", *sites]:
@@ -194,7 +240,9 @@ def generate():
     add(table("Parameter|Selected value", [[k, f"{v:.5f}"] for k, v in cal["params"].items()]))
     add("## Human-likeness ladder")
     add(
-        f"""The shared actors trained on {sum(r["transitions"] for r in training):,} agent decisions. Of {svo["n"]} inferred social angles, {svo["histogram"][0]} fell at zero. This near-degenerate estimate gives little leverage to identify social preference. The learned policies did not consistently outperform SUMO."""
+        f"""**Social Value Orientation (SVO) is poorly identified in this sample.** Across {svo["n"]} entries, drivers rejected only {svo["rejected_gaps"]} gaps. Most entries therefore show what a driver accepted without revealing what they would refuse. The model placed {svo["histogram"][0]} estimates at its zero-degree boundary. That concentration reflects limited evidence and cannot establish that those drivers were selfish.
+
+The shared actors trained on {sum(r["transitions"] for r in training):,} decisions. The two MAPPO variants produced similar entry-speed errors. Neither consistently outperformed SUMO across measures and sites."""
     )
     rows = []
     for s in sites:
@@ -261,7 +309,6 @@ def generate():
         "Demand multipliers compress or expand observed start times. The mixed experiment applies external steering to heavy vehicles. SUMO handles longitudinal following for the human baseline. The rule controller also checks nearby body conflicts and caps speed. The roll column is a steering-based proxy. SUMO collision notifications include snap and rigid-body effects. Treat these runs as stress tests. The controller has unresolved conflicts and is unsuitable for deployment."
     )
     add("## Shadow replay")
-    live = shadow["live"]
     add(
         f"""The 25 Hz replay processed {live["frames"]} frames in {live["seconds"]:.2f} seconds with {live["late"]} compute steps above 40 ms. A separate load test duplicates scene participants. Its first observed slowdown below real time was at {next((v["peak"] for k, v in shadow.items() if k != "live" and v["rtf"] < 1), "no tested")} peak actors. This is a compute test, not a traffic-capacity estimate."""
     )
@@ -269,10 +316,10 @@ def generate():
     add(
         f"""Peak sampled CPU use was {resources["peak_cpu_cores"]:.1f} core equivalents. The GPU peaked at {resources["peak_gpu_pct"]}% compute and {resources["peak_vram_mib"]} MiB resident memory. Small neural updates shared the workload with CPU simulation. [Resource summary](results/resources.json)."""
     )
-    evidence = []
+    evidence: dict[str, list[list]] = {source: [] for source in SOURCES}
 
-    def assess(label, site, driver, n, estimate, bounds, status):
-        evidence.append([site, driver, label, n, estimate, bounds, status])
+    def assess(label, site, driver, n, estimate, bounds, status, source="Recorded data"):
+        evidence[source].append([site, driver, label, n, estimate, bounds, status])
 
     for m in modes:
         for key, limit in [
@@ -330,18 +377,19 @@ def generate():
                     r["metrics"][key],
                     "simulation only",
                     "red",
+                    source="Simulated stress tests",
                 )
     for key in definitions:
-        assess(key, "UK", "all", 0, None, "no recordings", "red")
+        assess(key, "UK", "all", 0, None, "no recordings", "red", source="UK site")
     for site in sites:
         for key in ["collisions", "offroad", "stalls"]:
             assess(key, site, "all", 0, None, "no matched labels", "red")
-    ratings = Counter(row[-1] for row in evidence)
+    summary = credibility_summary(evidence)
     add("## Credibility")
     add(
-        " · ".join(f"**{ratings[c]} {c}**" for c in ["green", "amber", "red"])
-        + ". The [full register](docs/credibility.md) distinguishes measured error from conditions with no validation target. Counts include individual stress runs and UK conditions."
+        "Each count represents a row in the [credibility register](docs/credibility.md). Recorded-data rows compare models with observations or mark missing labels. Stress tests and the UK site have no matched observations, so red in those sections means unvalidated. A stress-test row represents one measure in one run."
     )
+    add(summary)
     add("## Metric dictionary")
     add(
         table(
@@ -364,8 +412,14 @@ def generate():
     write(
         "docs/credibility.md",
         "# Credibility register\n\nGreen requires both splits within the precommitted tolerance and at least 30 observations per seed. Amber means this split passes but sample size or transfer falls short. Red means missing evidence or a failed target. Intervals span the extremes of seed-wise bootstrap bounds. Sample sizes use the smallest available group, never the sum of repeated seeds. For simulations the count is the designated lorry count. All aggregate driver rows pool flow and class because finer effects are not identified.\n\n"
-        + table(
-            "Condition|Driver or class|Measure|N|Estimate|Interval or limitation|Rating", evidence
+        + summary
+        + "\n## Evidence by source\n\n"
+        + "\n".join(
+            f"### {source} details\n\n"
+            + table(
+                "Condition|Driver or class|Measure|N|Estimate|Interval or limitation|Rating", rows
+            )
+            for source, rows in evidence.items()
         ),
     )
     write(
