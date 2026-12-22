@@ -1,0 +1,15 @@
+# MAN TGS 22.440, p16 TD071 - TD063 - TD064 = 3600 mm, minus TD067 = 575 mm
+# https://www.ymp-mobility.com/wp-content/uploads/2024/01/specs-tgs-4x2-22-440-bb-sa-ymp-mobility.pdf
+wheelbase: 3.6
+lead: 0.575
+front: 5.205
+rear: 1.025
+# Schmitz S.PR BAU drawing p2 (axle group midpoint)
+# https://www.cargobull.com/ma/-/media/project/scb-sites/scb-global-site/media-center-en/brief-information-spr-bau-platform-semi-trailers.pdf
+drawbar: 7.7
+# Study envelope and controller assumptions, not dimensions of a certified combination
+width: 2.50
+trailer_length: 13.6
+pin_to_tail: 11.87
+max_steer: 0.60
+steer_rate: 0.45
